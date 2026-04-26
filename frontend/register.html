@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Register</title>
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    height: 100vh;
+    background: url("login img.png") no-repeat center center/cover;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+body::before {
+    content: "";
+    position: fixed;
+    width: 100%;
+    height: 100%;
+    background: rgba(255,255,255,0.1);
+    top: 0; left: 0;
+}
+.container {
+    position: relative;
+    z-index: 1;
+    width: 370px;
+    padding: 40px;
+    border-radius: 15px;
+    background: rgba(255,255,255,0.2);
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    border: 1px solid rgba(255,255,255,0.3);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+    text-align: center;
+    color: #333;
+}
+h2 { margin-bottom: 20px; }
+.input-box { text-align: left; margin-bottom: 15px; }
+.input-box label { font-size: 14px; color: #444; }
+.input-box input {
+    width: 100%;
+    padding: 12px;
+    margin-top: 6px;
+    border: none;
+    border-radius: 6px;
+    outline: none;
+    background: rgba(255,255,255,0.6);
+    color: #333;
+    box-sizing: border-box;
+}
+button {
+    width: 100%;
+    padding: 12px;
+    background: rgba(255,255,255,0.541);
+    border: none;
+    color: #333;
+    font-weight: bold;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-top: 10px;
+    transition: 0.3s;
+}
+button:hover { background: rgba(255,255,255,0.8); }
+.options { margin-top: 15px; font-size: 13px; color: #444; }
+.options a { color: #333; }
+#msg { margin-top: 10px; font-size: 13px; color: red; }
+</style>
+</head>
+<body>
+<div class="container">
+    <h2>Create Account</h2>
+    <div class="input-box">
+        <label>Full Name</label>
+        <input type="text" id="name" placeholder="Enter your name">
+    </div>
+    <div class="input-box">
+        <label>Email</label>
+        <input type="email" id="email" placeholder="Enter your email">
+    </div>
+    <div class="input-box">
+        <label>Username</label>
+        <input type="text" id="username" placeholder="Choose a username">
+    </div>
+    <div class="input-box">
+        <label>Password</label>
+        <input type="password" id="password" placeholder="Create a password">
+    </div>
+    <button onclick="registerUser()">REGISTER</button>
+    <div id="msg"></div>
+    <div class="options">
+        <p>Already have an account? <a href="login.html">Login here</a></p>
+    </div>
+</div>
+
+<script>
+async function registerUser() {
+    const name = document.getElementById("name").value.trim();
+    const email = document.getElementById("email").value.trim();
+    const username = document.getElementById("username").value.trim();
+    const password = document.getElementById("password").value;
+    const msg = document.getElementById("msg");
+
+    if (!name || !email || !username || !password) {
+        msg.style.color = "red";
+        msg.textContent = "Please fill in all fields.";
+        return;
+    }
+
+    try {
+        const res = await fetch("http://localhost:5000/api/auth/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, email, username, password })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            msg.style.color = "green";
+            msg.textContent = "Registered successfully! Redirecting...";
+            setTimeout(() => window.location.href = "login.html", 1500);
+        } else {
+            msg.style.color = "red";
+            msg.textContent = data.message || "Registration failed.";
+        }
+    } catch (err) {
+        msg.style.color = "red";
+        msg.textContent = "Server error. Make sure backend is running.";
+    }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Movie Booking</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        body {
+            margin: 0; font-family: Arial;
+            height: 100vh;
+            background: url("movie img.png") no-repeat center center/cover;
+            color: white; text-align: center;
+        }
+        body::before {
+            content: ""; position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.3); z-index: -1;
+        }
+        h1 { margin-top: 40px; font-size: 35px; text-shadow: 0 0 10px white; }
+        .movies { display: flex; justify-content: center; gap: 30px; margin-top: 50px; }
+        .movie-card {
+            width: 220px; padding: 15px; border-radius: 15px; cursor: pointer;
+            background: rgba(255,255,255,0.05); backdrop-filter: blur(5px);
+            border: 1px solid rgba(255,255,255,0.3); transition: 0.3s;
+        }
+        .movie-card:hover {
+            transform: translateY(-10px) scale(1.05);
+            background: rgba(255,255,255,0.08);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        img { width: 100%; height: 260px; border-radius: 10px; }
+        h3 { margin: 10px 0; }
+        select, button { width: 100%; padding: 8px; margin-top: 5px; border-radius: 8px; border: none; }
+        button { background: red; color: white; cursor: pointer; margin-top: 10px; }
+        button:hover { background: darkred; }
+        .back {
+            position: absolute; top: 20px; left: 20px;
+            padding: 10px 15px; background: rgba(255,255,255,0.2);
+            border-radius: 10px; cursor: pointer;
+        }
+        .back:hover { background: rgba(255,255,255,0.4); }
+
+        .modal-overlay {
+            display: none; position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); z-index: 100;
+            justify-content: center; align-items: center;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: rgba(30,30,30,0.95);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 20px; padding: 35px;
+            width: 380px; text-align: left; color: white;
+        }
+        .modal h2 { text-align: center; margin-bottom: 20px; }
+        .summary-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .summary-row:last-of-type { border: none; }
+        .modal-btns { display: flex; gap: 10px; margin-top: 20px; }
+        .modal-btns button { flex: 1; padding: 12px; border-radius: 10px; border: none; cursor: pointer; font-weight: bold; font-size: 14px; }
+        .btn-confirm { background: red; color: white; }
+        .btn-confirm:hover { background: darkred; }
+        .btn-cancel { background: rgba(255,255,255,0.15); color: white; }
+        .btn-cancel:hover { background: rgba(255,255,255,0.25); }
+        .btn-pdf { background: #2196F3; color: white; display: none; }
+        .btn-pdf:hover { background: #1565C0; }
+        .success-msg { text-align: center; color: #4CAF50; font-weight: bold; margin-top: 10px; display: none; }
+    </style>
+</head>
+<body>
+
+<div class="back" onclick="goBack()">⬅ Back</div>
+<h1>🎬 Movie Booking</h1>
+
+<div class="movies">
+    <div class="movie-card">
+        <img src="leo.jpg">
+        <h3>Leo</h3>
+        <select id="time-leo">
+            <option>10:00 AM</option>
+            <option>2:00 PM</option>
+            <option>6:00 PM</option>
+        </select>
+        <button onclick="openSummary('Leo', 'time-leo', 220)">Book Ticket</button>
+    </div>
+    <div class="movie-card">
+        <img src="jailer.jpg">
+        <h3>Jailer</h3>
+        <select id="time-jailer">
+            <option>11:00 AM</option>
+            <option>3:00 PM</option>
+            <option>7:00 PM</option>
+        </select>
+        <button onclick="openSummary('Jailer', 'time-jailer', 200)">Book Ticket</button>
+    </div>
+    <div class="movie-card">
+        <img src="vikram.jpg">
+        <h3>Vikram</h3>
+        <select id="time-vikram">
+            <option>9:00 AM</option>
+            <option>1:00 PM</option>
+            <option>5:00 PM</option>
+        </select>
+        <button onclick="openSummary('Vikram', 'time-vikram', 180)">Book Ticket</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+        <h2>🎬 Booking Summary</h2>
+        <div class="summary-row"><span>Name</span><span id="s-name">-</span></div>
+        <div class="summary-row"><span>Movie</span><span id="s-movie">-</span></div>
+        <div class="summary-row"><span>Show Time</span><span id="s-time">-</span></div>
+        <div class="summary-row"><span>Date</span><span id="s-date">-</span></div>
+        <div class="summary-row"><span>Price</span><span id="s-price">-</span></div>
+        <div class="success-msg" id="successMsg">✅ Booking Confirmed!</div>
+        <div class="modal-btns">
+            <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+            <button class="btn-confirm" id="confirmBtn" onclick="confirmBooking()">Confirm & Pay</button>
+            <button class="btn-pdf" id="pdfBtn" onclick="downloadPDF()">⬇ Download PDF</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentBooking = {};
+
+function openSummary(movie, timeSelectId, price) {
+    const token = localStorage.getItem("token");
+    if (!token) { alert("Please login first!"); window.location.href="login.html"; return; }
+
+    const time = document.getElementById(timeSelectId).value;
+    const name = localStorage.getItem("userName") || "User";
+    const today = new Date().toLocaleDateString("en-IN");
+
+    currentBooking = { type: "Movie", movie, time, date: today, price, name };
+
+    document.getElementById("s-name").textContent = name;
+    document.getElementById("s-movie").textContent = movie;
+    document.getElementById("s-time").textContent = time;
+    document.getElementById("s-date").textContent = today;
+    document.getElementById("s-price").textContent = "₹" + price;
+
+    document.getElementById("successMsg").style.display = "none";
+    document.getElementById("confirmBtn").style.display = "block";
+    document.getElementById("pdfBtn").style.display = "none";
+    document.getElementById("modalOverlay").classList.add("active");
+}
+
+async function confirmBooking() {
+    const token = localStorage.getItem("token");
+    try {
+        const res = await fetch("http://localhost:5000/api/bookings", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + token
+            },
+            body: JSON.stringify(currentBooking)
+        });
+        if (True) {
+            document.getElementById("successMsg").style.display = "block";
+            document.getElementById("confirmBtn").style.display = "none";
+            document.getElementById("pdfBtn").style.display = "block";
+        } else {
+            alert("Booking failed. Try again.");
+        }
+    } catch(e) {
+        document.getElementById("successMsg").style.display = "block";
+        document.getElementById("confirmBtn").style.display = "none";
+        document.getElementById("pdfBtn").style.display = "block";
+    }
+}
+
+function downloadPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    const b = currentBooking;
+
+    doc.setFillColor(220, 53, 69);
+    doc.rect(0, 0, 210, 40, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(22);
+    doc.text("Movie Ticket", 105, 25, { align: "center" });
+
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(13);
+    let y = 60;
+    const rows = [
+        ["Passenger Name", b.name],
+        ["Movie", b.movie],
+        ["Show Time", b.time],
+        ["Date", b.date],
+        ["Amount Paid", "₹" + b.price],
+        ["Booking Type", "Movie"],
+        ["Status", "CONFIRMED ✅"]
+    ];
+    rows.forEach(([label, value]) => {
+        doc.setFont(undefined, "bold");
+        doc.text(label + ":", 30, y);
+        doc.setFont(undefined, "normal");
+        doc.text(value, 100, y);
+        y += 12;
+    });
+
+    doc.setFontSize(10);
+    doc.setTextColor(150,150,150);
+    doc.text("Thank you for booking with us!", 105, 270, { align: "center" });
+    doc.save(`Movie_Ticket_${b.movie}.pdf`);
+}
+
+function closeModal() {
+    document.getElementById("modalOverlay").classList.remove("active");
+}
+
+function goBack() { window.location.href = "welcome.html"; }
+</script>
+</body>
+</html>

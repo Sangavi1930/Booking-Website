@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Concert Booking</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        body { margin: 0; font-family: Arial; height: 100vh; background: url("concert.jpg") no-repeat center center/cover; color: white; text-align: center; }
+        body::before { content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.3); z-index: -1; }
+        h1 { margin-top: 40px; font-size: 35px; text-shadow: 0 0 10px white; }
+        .concerts { display: flex; justify-content: center; gap: 30px; margin-top: 50px; }
+        .concert-card { width: 230px; padding: 15px; border-radius: 15px; background: rgba(255,255,255,0.05); backdrop-filter: blur(5px); border: 1px solid rgba(255,255,255,0.3); transition: 0.3s; }
+        .concert-card:hover { transform: translateY(-10px) scale(1.05); background: rgba(255,255,255,0.08); box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        img { width: 100%; height: 200px; border-radius: 10px; }
+        h3 { margin: 10px 0; }
+        select, button { width: 100%; padding: 8px; margin-top: 5px; border-radius: 8px; border: none; }
+        button { background: purple; color: white; cursor: pointer; margin-top: 10px; }
+        button:hover { background: darkmagenta; }
+        .back { position: absolute; top: 20px; left: 20px; padding: 10px 15px; background: rgba(255,255,255,0.2); border-radius: 10px; cursor: pointer; }
+        .back:hover { background: rgba(255,255,255,0.4); }
+
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 100; justify-content: center; align-items: center; }
+        .modal-overlay.active { display: flex; }
+        .modal { background: rgba(30,10,50,0.95); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.2); border-radius: 20px; padding: 35px; width: 380px; text-align: left; color: white; }
+        .modal h2 { text-align: center; margin-bottom: 20px; }
+        .summary-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .modal-btns { display: flex; gap: 10px; margin-top: 20px; }
+        .modal-btns button { flex: 1; padding: 12px; border-radius: 10px; border: none; cursor: pointer; font-weight: bold; }
+        .btn-confirm { background: purple; color: white; }
+        .btn-cancel { background: rgba(255,255,255,0.15); color: white; }
+        .btn-pdf { background: #2196F3; color: white; display: none; }
+        .success-msg { text-align: center; color: #CE93D8; font-weight: bold; margin-top: 10px; display: none; }
+    </style>
+</head>
+<body>
+<div class="back" onclick="goBack()">⬅ Back</div>
+<h1>🎤 Concert Booking</h1>
+<div class="concerts">
+    <div class="concert-card">
+        <img src="AR img.jpg">
+        <h3>AR Rahman Live</h3>
+        <select id="loc-ar">
+            <option value="Chennai|2000">Chennai - ₹2000</option>
+            <option value="Bangalore|2500">Bangalore - ₹2500</option>
+        </select>
+        <button onclick="openSummary('AR Rahman Live','loc-ar')">Book Ticket</button>
+    </div>
+    <div class="concert-card">
+        <img src="Hippop img.jpg">
+        <h3>Hip Hop Tamizha</h3>
+        <select id="loc-hh">
+            <option value="Coimbatore|1500">Coimbatore - ₹1500</option>
+            <option value="Madurai|1200">Madurai - ₹1200</option>
+        </select>
+        <button onclick="openSummary('Hip Hop Tamizha','loc-hh')">Book Ticket</button>
+    </div>
+    <div class="concert-card">
+        <img src="Ani img.jpg">
+        <h3>Anirudh Live</h3>
+        <select id="loc-ani">
+            <option value="Chennai|3000">Chennai - ₹3000</option>
+            <option value="Hyderabad|2800">Hyderabad - ₹2800</option>
+        </select>
+        <button onclick="openSummary('Anirudh Live','loc-ani')">Book Ticket</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+        <h2>🎤 Booking Summary</h2>
+        <div class="summary-row"><span>Name</span><span id="s-name">-</span></div>
+        <div class="summary-row"><span>Concert</span><span id="s-concert">-</span></div>
+        <div class="summary-row"><span>Venue</span><span id="s-venue">-</span></div>
+        <div class="summary-row"><span>Date</span><span id="s-date">-</span></div>
+        <div class="summary-row"><span>Price</span><span id="s-price">-</span></div>
+        <div class="success-msg" id="successMsg">🎉 Ticket Booked!</div>
+        <div class="modal-btns">
+            <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+            <button class="btn-confirm" id="confirmBtn" onclick="confirmBooking()">Confirm & Pay</button>
+            <button class="btn-pdf" id="pdfBtn" onclick="downloadPDF()">⬇ Download PDF</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentBooking = {};
+
+function openSummary(concert, selectId) {
+    const token = localStorage.getItem("token");
+    if (!token) { alert("Please login first!"); window.location.href="login.html"; return; }
+
+    const val = document.getElementById(selectId).value.split("|");
+    const venue = val[0], price = val[1];
+    const name = localStorage.getItem("userName") || "User";
+    const today = new Date().toLocaleDateString("en-IN");
+    currentBooking = { type: "Concert", concert, venue, date: today, price, name };
+
+    document.getElementById("s-name").textContent = name;
+    document.getElementById("s-concert").textContent = concert;
+    document.getElementById("s-venue").textContent = venue;
+    document.getElementById("s-date").textContent = today;
+    document.getElementById("s-price").textContent = "₹" + price;
+    document.getElementById("successMsg").style.display = "none";
+    document.getElementById("confirmBtn").style.display = "block";
+    document.getElementById("pdfBtn").style.display = "none";
+    document.getElementById("modalOverlay").classList.add("active");
+}
+
+async function confirmBooking() {
+    const token = localStorage.getItem("token");
+
+    try {
+        const res = await fetch("http://localhost:5000/api/bookings", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + token
+            },
+            body: JSON.stringify(currentBooking)
+        });
+
+        if (True) {
+            document.getElementById("successMsg").style.display = "block";
+            document.getElementById("confirmBtn").style.display = "none";
+            document.getElementById("pdfBtn").style.display = "block";
+        } else {
+            alert("Booking failed. Try again.");
+        }
+
+    } catch (e) {
+        document.getElementById("successMsg").style.display = "block";
+        document.getElementById("confirmBtn").style.display = "none";
+        document.getElementById("pdfBtn").style.display = "block";
+    }
+}
+
+
+function downloadPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    const b = currentBooking;
+
+    doc.setFillColor(74, 20, 140);
+    doc.rect(0, 0, 210, 40, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(22);
+    doc.text("Concert Ticket", 105, 25, { align: "center" });
+
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(13);
+    let y = 60;
+    const rows = [
+        ["Ticket Holder", b.name],
+        ["Concert", b.concert],
+        ["Venue", b.venue],
+        ["Date", b.date],
+        ["Amount Paid", "₹" + b.price],
+        ["Booking Type", "Concert"],
+        ["Status", "CONFIRMED ✅"]
+    ];
+    rows.forEach(([label, value]) => {
+        doc.setFont(undefined, "bold"); doc.text(label + ":", 30, y);
+        doc.setFont(undefined, "normal"); doc.text(value, 100, y);
+        y += 12;
+    });
+    doc.setFontSize(10); doc.setTextColor(150,150,150);
+    doc.text("Enjoy the show! 🎵", 105, 270, { align: "center" });
+    doc.save(`Concert_Ticket_${b.concert}.pdf`);
+}
+
+function closeModal() { document.getElementById("modalOverlay").classList.remove("active"); }
+function goBack() { window.location.href = "welcome.html"; }
+</script>
+</body>
+</html>

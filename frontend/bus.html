@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Bus Booking</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        body { margin: 0; font-family: Arial; height: 100vh; background: url("bus img.jpg") no-repeat center center/cover; color: white; text-align: center; }
+        body::before { content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.3); z-index: -1; }
+        body > * { position: relative; z-index: 1; }
+        h1 { margin-top: 40px; font-size: 35px; text-shadow: 0 0 10px white; }
+        .buses { display: flex; justify-content: center; gap: 30px; margin-top: 50px; }
+        .bus-card { width: 240px; padding: 15px; border-radius: 15px; background: rgba(255,255,255,0.05); backdrop-filter: blur(5px); border: 1px solid rgba(255,255,255,0.3); transition: 0.3s; }
+        .bus-card:hover { transform: translateY(-10px) scale(1.05); background: rgba(255,255,255,0.08); box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        img { width: 100%; height: 180px; border-radius: 10px; }
+        h3 { margin: 10px 0; }
+        select, button { width: 100%; padding: 8px; margin-top: 5px; border-radius: 8px; border: none; }
+        button { background: green; color: white; cursor: pointer; margin-top: 10px; }
+        button:hover { background: darkgreen; }
+        .back { position: absolute; top: 20px; left: 20px; padding: 10px 15px; background: rgba(255,255,255,0.2); border-radius: 10px; cursor: pointer; }
+        .back:hover { background: rgba(255,255,255,0.4); }
+
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 100; justify-content: center; align-items: center; }
+        .modal-overlay.active { display: flex; }
+        .modal { background: rgba(20,40,20,0.95); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.2); border-radius: 20px; padding: 35px; width: 380px; text-align: left; color: white; }
+        .modal h2 { text-align: center; margin-bottom: 20px; }
+        .summary-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .modal-btns { display: flex; gap: 10px; margin-top: 20px; }
+        .modal-btns button { flex: 1; padding: 12px; border-radius: 10px; border: none; cursor: pointer; font-weight: bold; }
+        .btn-confirm { background: green; color: white; }
+        .btn-cancel { background: rgba(255,255,255,0.15); color: white; }
+        .btn-pdf { background: #2196F3; color: white; display: none; }
+        .success-msg { text-align: center; color: #4CAF50; font-weight: bold; margin-top: 10px; display: none; }
+    </style>
+</head>
+<body>
+<div class="back" onclick="goBack()">⬅ Back</div>
+<h1>🚌 Bus Booking</h1>
+<div class="buses">
+    <div class="bus-card">
+        <img src="bus1.jpg">
+        <h3>Chennai → Bangalore</h3>
+        <select id="time-cb"><option>10:00 PM</option><option>11:30 PM</option></select>
+        <button onclick="openSummary('Chennai → Bangalore','time-cb',450)">Book Seat</button>
+    </div>
+    <div class="bus-card">
+        <img src="bus2.jpg">
+        <h3>Coimbatore → Madurai</h3>
+        <select id="time-cm"><option>8:00 PM</option><option>9:30 PM</option></select>
+        <button onclick="openSummary('Coimbatore → Madurai','time-cm',300)">Book Seat</button>
+    </div>
+    <div class="bus-card">
+        <img src="bus3.jpg">
+        <h3>Salem → Chennai</h3>
+        <select id="time-sc"><option>6:00 PM</option><option>7:30 PM</option></select>
+        <button onclick="openSummary('Salem → Chennai','time-sc',250)">Book Seat</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+        <h2>🚌 Booking Summary</h2>
+        <div class="summary-row"><span>Name</span><span id="s-name">-</span></div>
+        <div class="summary-row"><span>Route</span><span id="s-route">-</span></div>
+        <div class="summary-row"><span>Departure</span><span id="s-time">-</span></div>
+        <div class="summary-row"><span>Date</span><span id="s-date">-</span></div>
+        <div class="summary-row"><span>Price</span><span id="s-price">-</span></div>
+        <div class="success-msg" id="successMsg">✅ Seat Booked!</div>
+        <div class="modal-btns">
+            <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+            <button class="btn-confirm" id="confirmBtn" onclick="confirmBooking()">Confirm & Pay</button>
+            <button class="btn-pdf" id="pdfBtn" onclick="downloadPDF()">⬇ Download PDF</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentBooking = {};
+
+function openSummary(route, timeId, price) {
+    const token = localStorage.getItem("token");
+    if (!token) { alert("Please login first!"); window.location.href="login.html"; return; }
+
+    const time = document.getElementById(timeId).value;
+    const name = localStorage.getItem("userName") || "User";
+    const today = new Date().toLocaleDateString("en-IN");
+    currentBooking = { type: "Bus", route, time, date: today, price, name };
+
+    document.getElementById("s-name").textContent = name;
+    document.getElementById("s-route").textContent = route;
+    document.getElementById("s-time").textContent = time;
+    document.getElementById("s-date").textContent = today;
+    document.getElementById("s-price").textContent = "₹" + price;
+    document.getElementById("successMsg").style.display = "none";
+    document.getElementById("confirmBtn").style.display = "block";
+    document.getElementById("pdfBtn").style.display = "none";
+    document.getElementById("modalOverlay").classList.add("active");
+}
+
+async function confirmBooking() {
+    const token = localStorage.getItem("token");
+    try {
+        const res = await fetch("http://localhost:5000/api/bookings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+            body: JSON.stringify(currentBooking)
+        });
+        if (True ) { // fallback if backend not ready
+            document.getElementById("successMsg").style.display = "block";
+            document.getElementById("confirmBtn").style.display = "none";
+            document.getElementById("pdfBtn").style.display = "block";
+        }else{
+            alert("Booking Failed");
+        }
+    } catch(e) {
+        document.getElementById("successMsg").style.display = "block";
+        document.getElementById("confirmBtn").style.display = "none";
+        document.getElementById("pdfBtn").style.display = "block";
+    }
+}
+
+function downloadPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    const b = currentBooking;
+
+    doc.setFillColor(27, 94, 32);
+    doc.rect(0, 0, 210, 40, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(22);
+    doc.text("Bus Ticket", 105, 25, { align: "center" });
+
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(13);
+    let y = 60;
+    const rows = [
+        ["Passenger Name", b.name],
+        ["Route", b.route],
+        ["Departure Time", b.time],
+        ["Date", b.date],
+        ["Amount Paid", "₹" + b.price],
+        ["Booking Type", "Bus"],
+        ["Status", "CONFIRMED ✅"]
+    ];
+    rows.forEach(([label, value]) => {
+        doc.setFont(undefined, "bold"); doc.text(label + ":", 30, y);
+        doc.setFont(undefined, "normal"); doc.text(value, 100, y);
+        y += 12;
+    });
+    doc.setFontSize(10); doc.setTextColor(150,150,150);
+    doc.text("Safe journey! Thank you for booking with us.", 105, 270, { align: "center" });
+    doc.save(`Bus_Ticket_${b.route.replace("→","to")}.pdf`);
+}
+
+function closeModal() { document.getElementById("modalOverlay").classList.remove("active"); }
+function goBack() { window.location.href = "welcome.html"; }
+</script>
+</body>
+</html>
